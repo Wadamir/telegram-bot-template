@@ -1,11 +1,18 @@
-version: "3.9"
+# version: "3.9"
 
 services:
   bot:
     build: .
-    container_name: telegram-bot
+    container_name: tg-bot-template
+    restart: unless-stopped
     env_file:
       - .env
     volumes:
       - ./storage:/app/storage
-    restart: unless-stopped
+    networks:
+      - tg_bot_net
+    environment:
+      - PYTHONPATH=/app
+
+networks:
+  tg_bot_net:
