@@ -1,240 +1,86 @@
 # Telegram Bot Clean Template
 
-A clean, production-ready template for building Telegram bots in Python.
+A clean, non-blocking, production-ready template for building Telegram bots in Python (`aiogram 3`).
 
-This template follows **Clean Architecture (light)** principles:
-- thin Telegram handlers
-- explicit business logic layer
-- clear dependency wiring
-- environment-based configuration
+## Key Features
+- **Non-blocking execution:** Heavy tasks run in background workers via `asyncio.Queue` without freezing message handling.
+- **Layered architecture:** Clear separation between `handlers`, `services`, `repositories`, `db`, and `workers`.
+- **Role-based access:** Superadmin configured via `.env`, automatic user registration on `/start`, and built-in support for future moderator roles.
+- **SQLite in WAL mode:** Asynchronous thread-safe database access with zero external DB dependencies.
+- **Type-safe i18n:** Dataclass-based translations with English set up out of the box.
+- **Docker & Makefile ready:** One-command deployment, log monitoring, and database resets.
 
-Designed to be reusable for **any Telegram bot**, from simple utilities to complex services.
-
----
-
-## ✨ Features
-
-- Clean and scalable project structure
-- Explicit configuration via `.env`
-- Business logic isolated in `services/`
-- Thin Telegram handlers
-- Repository pattern for data access
-- Easy to extend and test
-- Docker-ready
-
----
-
-## 📁 Project Structure
+## Project Structure
 
 ```text
-bot/
-├── main.py            # Application entry point
-├── setup.py           # Composition root (setup_bot)
-│
-├── config/            # Application settings
-├── handlers/          # Telegram handlers (commands, messages, callbacks)
-├── keyboards/         # Inline / Reply keyboards
-├── services/          # Business logic (use cases)
-├── repositories/      # Data access layer
-├── db/                # Database infrastructure
-├── i18n/              # Internationalization
-├── utils/             # Shared helpers
-├── workers/           # Background tasks (optional)
-├── pipeline/          # Processing pipelines (optional)
-└── admin/             # Admin features (optional)
+telegram-bot-template/
+├── bot/
+│   ├── admin/               # Admin router, permission filters, and admin commands
+│   ├── config/              # Pydantic environment configuration
+│   ├── db/                  # SQLite database initialization (WAL mode)
+│   ├── handlers/            # Thin Telegram update handlers (commands, callbacks, tasks)
+│   ├── i18n/                # Type-safe message dataclasses and translations
+│   ├── keyboards/           # Inline and Reply keyboards
+│   ├── pipeline/            # Optional multi-step processing pipelines
+│   ├── repositories/        # Data access layer (SQL queries)
+│   ├── services/            # Business logic (user roles, background tasks)
+│   ├── utils/               # Standalone helpers (logger, time, numbers, text formatting)
+│   ├── workers/             # Async task queue and background worker pool
+│   ├── __init__.py
+│   ├── main.py              # Entry point and polling lifecycle
+│   └── setup.py             # Dependency injection and router wiring
+├── storage/                 # Persistent data volume (SQLite DB and rotated logs)
+├── .dockerignore
+├── .env.example
+├── .gitignore
+├── docker-compose.yml
+├── Dockerfile
+├── Makefile
+└── requirements.txt
 ```
 
----
-
-## 🚀 Quick Start
-
-### 1️⃣ Clone the repository
-
-```bash
-git clone https://github.com/your-org/telegram-bot-template.git
-cd telegram-bot-template
-```
-
----
-
-### 2️⃣ Create environment config
-
-```bash
-cp .env.example .env
-```
-
-Edit `.env` and set your bot token:
-
-```env
-BOT_TOKEN=your_telegram_bot_token
-```
-
----
-
-### 3️⃣ Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
----
-
-### 4️⃣ Run the bot
-
-```bash
-python -m bot.main
-```
-
----
-
-## ⚙️ Configuration
-
-All configuration is centralized in:
+## Architecture Flow
 
 ```text
-bot/config/settings.py
+Telegram Update
+   ├── Fast Commands (/start, /help, /language, /stats) ──> Handlers ──> Services ──> SQLite
+   └── Heavy Requests ──> Handler (instant reply) ──> TaskQueue ──> WorkerPool ──> TaskService
 ```
 
-Settings are loaded from environment variables using **Pydantic**.
+## Quick Start
 
-Example:
+1. **Clone & configure environment:**
+   ```bash
+   git clone https://github.com/xdomus/telegram-bot-template.git
+   cd telegram-bot-template
+   cp .env.example .env
+   ```
+   Fill in `BOT_TOKEN` and `BOT_ADMIN_ID` inside `.env`.
 
-```python
-from bot.config.settings import settings
+2. **Run with Docker (recommended):**
+   ```bash
+   make up
+   make logs
+   ```
 
-settings.bot_token
-settings.debug
-```
+3. **Run locally without Docker:**
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install -r requirements.txt
+   python -m bot.main
+   ```
 
-If a required variable is missing, the application will fail fast on startup.
+## Makefile Commands
 
----
+- `make up` — Build image and start bot in background
+- `make down` — Stop and remove containers
+- `make restart` — Rebuild and restart container cleanly
+- `make logs` — Follow live container logs
+- `make status` — Check container status
+- `make db-reset` — Wipe SQLite database and rebuild from scratch
+- `make clean` — Prune unused Docker build cache and dangling images
 
-## 🧠 Architecture Overview
-
-### Flow
-
-```text
-Telegram update
-   ↓
-Handlers (thin)
-   ↓
-Services (business logic)
-   ↓
-Repositories (data access)
-```
-
----
-
-### Handlers
-
-- Only handle Telegram-specific logic
-- Delegate all business rules to services
-
-Example:
-
-```python
-@router.message(Command("start"))
-async def start(message):
-    user_service.ensure_user(message.from_user)
-    await message.answer("Welcome!")
-```
-
----
-
-### Services
-
-- Contain application business logic
-- Independent from Telegram framework
-- Easy to unit-test
-
-Example:
-
-```python
-class UserService:
-    def ensure_user(self, tg_user):
-        ...
-```
-
----
-
-### Repositories
-
-- Responsible for data access
-- Abstract database logic from services
-
----
-
-## 🧩 Dependency Wiring
-
-All dependencies are created and connected in one place:
-
-```text
-bot/setup.py
-```
-
-This file acts as the **composition root** and defines `setup_bot()`.
-
-This approach:
-- avoids hidden dependencies
-- simplifies testing
-- makes the application easier to reason about
-
----
-
-## 🌍 Internationalization (i18n)
-
-Translations are stored in:
-
-```text
-bot/i18n/
-```
-
-You can add new languages by creating a new file, e.g. `de.py`.
-
----
-
-## 🐳 Docker Support
-
-The template includes:
-
-- `Dockerfile`
-- `docker-compose.yml`
-- `docker-compose.dev.yml`
-
-To run with Docker:
-
-```bash
-docker-compose up --build
-```
-
----
-
-## 🧪 Testing (recommended)
-
-Business logic lives in `services/`, which makes it easy to write unit tests.
-
-Suggested structure:
-
-```text
-tests/
-├── services/
-│   └── test_user_service.py
-```
-
----
-
-## 📌 Guidelines
-
-- Keep handlers thin
-- Do not access the database directly from handlers
-- Put all business rules into services
-- Keep `setup.py` as the single place for wiring dependencies
-
----
-
-## 📄 License
+## License
 
 MIT License.
-
-Feel free to use this template for personal or commercial projects.
